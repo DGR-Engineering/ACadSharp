@@ -24,8 +24,6 @@ internal class ProxyGeometryReader
 		var size = stream.ReadInt();
 		var count = stream.ReadInt();
 
-		try
-		{
 		for (int i = 0; i < count; i++)
 		{
 			if (!tryRead(builder, stream, geometries))
