@@ -52,7 +52,7 @@ public class DwgWriterTests : IOTestsBase
 			return;
 		}
 
-		foreach (short mode in new short[] { 0, 1 })
+		foreach (PlotStyleMode mode in new[] { PlotStyleMode.Named, PlotStyleMode.ColorDependent })
 		{
 			CadDocument doc = new CadDocument();
 			doc.Header.Version = version;

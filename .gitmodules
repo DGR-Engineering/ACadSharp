@@ -1,4 +1,3 @@
 [submodule "src/CSUtilities"]
 	path = src/CSUtilities
-	url = https://github.com/DGR-Engineering/CSUtilities.git
-	branch = dgr-fixes
+	url = https://github.com/DomCR/CSUtilities.git
