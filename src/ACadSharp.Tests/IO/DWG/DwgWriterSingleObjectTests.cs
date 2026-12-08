@@ -11,6 +11,13 @@ public class DwgWriterSingleObjectTests : WriterSingleObjectTests
 
 	[Theory()]
 	[MemberData(nameof(Data))]
+	public void WriteCasesAC1014(SingleCaseGenerator data)
+	{
+		this.writeDwgFile(data, ACadVersion.AC1014);
+	}
+
+	[Theory()]
+	[MemberData(nameof(Data))]
 	public void WriteCasesAC1015(SingleCaseGenerator data)
 	{
 		this.writeDwgFile(data, ACadVersion.AC1015);
@@ -21,6 +28,13 @@ public class DwgWriterSingleObjectTests : WriterSingleObjectTests
 	public void WriteCasesAC1018(SingleCaseGenerator data)
 	{
 		this.writeDwgFile(data, ACadVersion.AC1018);
+	}
+
+	[Theory()]
+	[MemberData(nameof(Data))]
+	public void WriteCasesAC1021(SingleCaseGenerator data)
+	{
+		this.writeDwgFile(data, ACadVersion.AC1021);
 	}
 
 	[Theory()]
@@ -71,14 +85,19 @@ public class DwgWriterSingleObjectTests : WriterSingleObjectTests
 		{
 			this._output.WriteLine("--- starting read ---");
 
+			DwgReaderConfiguration readConfiguration = new DwgReaderConfiguration()
+			{
+				IgnoreProxyGraphics = false
+			};
+
 			CadDocument doc = null;
 			if (TestVariables.SaveOutputInStream)
 			{
-				doc = DwgReader.Read(data.Stream, this.onNotification);
+				doc = DwgReader.Read(data.Stream, readConfiguration, this.onNotification);
 			}
 			else
 			{
-				doc = DwgReader.Read(path, this.onNotification);
+				doc = DwgReader.Read(path, readConfiguration, this.onNotification);
 			}
 
 			data.Format = CadFileFormat.DWG;

@@ -597,13 +597,6 @@ public class DwgReader : CadReaderBase<DwgReaderConfiguration>
 		var reader = new DwgPrototype1bReader(this._fileHeader.AcadVersion, this._builder, sreader);
 		reader.OnNotification += this.onNotificationEvent;
 		reader.Read();
-
-		//Backwards compatibility with older versions of the library
-		//Remove on 3.9.0
-		sreader.Position = 0;
-		var obs = new DwgPrototype1bReader_obsolete(this._fileHeader.AcadVersion, this._builder, sreader);
-		obs.OnNotification += onNotificationEvent;
-		this._document.DataStorage = obs.Read();
 	}
 
 	/// <summary>
@@ -860,6 +853,19 @@ public class DwgReader : CadReaderBase<DwgReaderConfiguration>
 				decompressSizeCounter += localmap.DecompressedSize;
 			}
 
+			//Add the trailing zero pages not written to file until the section size is reached
+			while (decompressSizeCounter < descriptor.CompressedSize)
+			{
+				descriptor.LocalSections.Add(new DwgLocalSectionMap
+				{
+					IsEmpty = true,
+					Offset = decompressSizeCounter,
+					CompressedSize = 0,
+					DecompressedSize = descriptor.DecompressedSize
+				});
+				decompressSizeCounter += descriptor.DecompressedSize;
+			}
+
 			//Get the final size for the local section
 			uint sizeLeft = (uint)(descriptor.CompressedSize % descriptor.DecompressedSize);
 			if (sizeLeft > 0U && descriptor.LocalSections.Count > 0)
@@ -889,15 +895,15 @@ public class DwgReader : CadReaderBase<DwgReaderConfiguration>
 		this.reedSolomonDecoding(compressedData, decodedData, 3, 239);
 
 		//0x00	8	CRC
-		long crc = LittleEndianConverter.Instance.ToInt64(decodedData, 0);
+		long crc = LittleEndianConverter.Instance.ToInt64(decodedData.Take(8).ToArray());
 		//0x08	8	Unknown key
-		long unknownKey = LittleEndianConverter.Instance.ToInt64(decodedData, 8);
+		long unknownKey = LittleEndianConverter.Instance.ToInt64(decodedData.Skip(8).Take(8).ToArray());
 		//0x10	8	Compressed Data CRC
-		long compressedDataCRC = LittleEndianConverter.Instance.ToInt64(decodedData, 16);
+		long compressedDataCRC = LittleEndianConverter.Instance.ToInt64(decodedData.Skip(16).Take(8).ToArray());
 		//0x18	4	ComprLen
-		int comprLen = LittleEndianConverter.Instance.ToInt32(decodedData, 24);
+		int comprLen = LittleEndianConverter.Instance.ToInt32(decodedData.Skip(24).Take(4).ToArray());
 		//0x1C	4	Length2
-		int length2 = LittleEndianConverter.Instance.ToInt32(decodedData, 28);
+		int length2 = LittleEndianConverter.Instance.ToInt32(decodedData.Skip(28).Take(4).ToArray());
 
 		//The decompressed size is a fixed 0x110.
 		byte[] buffer = new byte[0x110];
@@ -1245,18 +1251,21 @@ public class DwgReader : CadReaderBase<DwgReaderConfiguration>
 	{
 		this._fileHeader = this._fileHeader ?? this.readFileHeader();
 
-		if (this._fileHeader.AcadVersion < ACadVersion.AC1018)
+		IDwgStreamReader sreader = this.getSectionStream(DwgSectionDefinition.Template);
+		if (sreader == null)
 			return;
 
-		IDwgStreamReader sreader = this.getSectionStream(DwgSectionDefinition.Template);
-		if (sreader == null || sreader.Stream.Length < 4) // The section is often empty
+		long sectionSize = this._fileHeader is DwgFileHeaderAC15 header15
+			? header15.Records[DwgSectionDefinition.GetSectionLocatorByName(DwgSectionDefinition.Template).Value].Size
+			: sreader.Stream.Length;
+		if (sectionSize < 4)
 			return;
 
 		// Template description string length in bytes (the ODA always writes 0 here)
-		short descriptionLength = sreader.ReadShort();
+		short descriptionLength = (short) (sreader.ReadShort() * (this._fileHeader.AcadVersion >= ACadVersion.AC1021 ? 2 : 1));
 		if (descriptionLength > 0)
 		{
-			if (sreader.Stream.Length < 4 + descriptionLength)
+			if (sectionSize < 4 + descriptionLength)
 				return;
 
 			//Skip the description string when present

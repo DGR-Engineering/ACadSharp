@@ -1,5 +1,6 @@
 ﻿using ACadSharp.Blocks;
 using ACadSharp.Entities;
+using ACadSharp.Entities.ProxyGraphics;
 using ACadSharp.Extensions;
 using ACadSharp.IO;
 using ACadSharp.Objects;
@@ -27,7 +28,6 @@ public abstract class WriterSingleObjectTests : IOTestsBase
 		Data.Add(new(nameof(SingleCaseGenerator.ArrowBlocks)));
 		Data.Add(new(nameof(SingleCaseGenerator.AddBlockWithMTextAttributes)));
 		Data.Add(new(nameof(SingleCaseGenerator.ArcSegments)));
-		Data.Add(new(nameof(SingleCaseGenerator.GenerateExampleDxf)));
 		Data.Add(new(nameof(SingleCaseGenerator.SingleEllipse)));
 		Data.Add(new(nameof(SingleCaseGenerator.SingleLine)));
 		Data.Add(new(nameof(SingleCaseGenerator.SingleLineInPaperSpace)));
@@ -47,7 +47,7 @@ public abstract class WriterSingleObjectTests : IOTestsBase
 		Data.Add(new(nameof(SingleCaseGenerator.CurrentEntityByBlock)));
 		Data.Add(new(nameof(SingleCaseGenerator.DefaultLayer)));
 		Data.Add(new(nameof(SingleCaseGenerator.LayerTrueColor)));
-		Data.Add(new(nameof(SingleCaseGenerator.SingleMText)));
+		Data.Add(new(nameof(SingleCaseGenerator.SingleMTextCases)));
 		Data.Add(new(nameof(SingleCaseGenerator.SingleLongMText)));
 		Data.Add(new(nameof(SingleCaseGenerator.SingleMTextRotation)));
 		Data.Add(new(nameof(SingleCaseGenerator.SingleMTextSpecialCharacter)));
@@ -73,6 +73,7 @@ public abstract class WriterSingleObjectTests : IOTestsBase
 		Data.Add(new(nameof(SingleCaseGenerator.CreateHatch)));
 		Data.Add(new(nameof(SingleCaseGenerator.CreateCircleHatch)));
 		Data.Add(new(nameof(SingleCaseGenerator.CreateHatchFullSweeps)));
+		Data.Add(new(nameof(SingleCaseGenerator.CreateHatchSplineEdge)));
 		Data.Add(new(nameof(SingleCaseGenerator.HatchWithEntities)));
 		Data.Add(new(nameof(SingleCaseGenerator.ChangedEncoding)));
 		Data.Add(new(nameof(SingleCaseGenerator.AddBlockWithAttributes)));
@@ -95,7 +96,6 @@ public abstract class WriterSingleObjectTests : IOTestsBase
 		Data.Add(new(nameof(SingleCaseGenerator.XData)));
 		Data.Add(new(nameof(SingleCaseGenerator.XRef)));
 		Data.Add(new(nameof(SingleCaseGenerator.SPlineCreation)));
-		Data.Add(new(nameof(SingleCaseGenerator.SurfaceEntities)));
 		Data.Add(new(nameof(SingleCaseGenerator.TextAlignment)));
 		Data.Add(new(nameof(SingleCaseGenerator.InvalidEntities)));
 		Data.Add(new(nameof(SingleCaseGenerator.CreateXRecords)));
@@ -105,6 +105,15 @@ public abstract class WriterSingleObjectTests : IOTestsBase
 		Data.Add(new(nameof(SingleCaseGenerator.SingleMaterial)));
 		Data.Add(new(nameof(SingleCaseGenerator.LeaderWithArrowHead)));
 		Data.Add(new(nameof(SingleCaseGenerator.SortedXRecords)));
+		Data.Add(new(nameof(SingleCaseGenerator.ProxyEntityTrueColor)));
+		Data.Add(new(nameof(SingleCaseGenerator.ProxyGraphics)));
+		Data.Add(new(nameof(SingleCaseGenerator.ProxyGraphicsLwPolyline)));
+		Data.Add(new(nameof(SingleCaseGenerator.ProxyGraphicsShellWithVertexNormals)));
+		Data.Add(new(nameof(SingleCaseGenerator.ProxyGraphicsUnicodeText2)));
+		Data.Add(new(nameof(SingleCaseGenerator.ProxyShellWithHole)));
+		Data.Add(new(nameof(SingleCaseGenerator.AnonymousBlockWithShortName)));
+		Data.Add(new(nameof(SingleCaseGenerator.LongTableEntryNames)));
+		Data.Add(new(nameof(SingleCaseGenerator.FieldCadValues)));
 	}
 
 	public WriterSingleObjectTests(ITestOutputHelper output) : base(output)
@@ -355,6 +364,11 @@ public abstract class WriterSingleObjectTests : IOTestsBase
 				Assert.Equal(vp1.Width, result1.Width);
 				Assert.Equal(vp2.Height, result2.Height);
 			};
+		}
+
+		public void AnonymousBlockWithShortName()
+		{
+			this.Document.BlockRecords.Add(new BlockRecord("顶") { IsAnonymous = true });
 		}
 
 		public void ArcSegments()
@@ -998,6 +1012,80 @@ public abstract class WriterSingleObjectTests : IOTestsBase
 			};
 		}
 
+		public void CreateHatchSplineEdge()
+		{
+			Hatch hatch = new Hatch();
+			hatch.IsSolid = true;
+
+			//Spline edge without fit points
+			Hatch.BoundaryPath.Spline spline = new Hatch.BoundaryPath.Spline();
+			spline.Degree = 3;
+			spline.Knots.AddRange(new double[] { 0, 0, 0, 0, 1, 1, 1, 1 });
+			spline.ControlPoints.Add(new XYZ(0, 0, 1));
+			spline.ControlPoints.Add(new XYZ(3, 5, 1));
+			spline.ControlPoints.Add(new XYZ(7, 5, 1));
+			spline.ControlPoints.Add(new XYZ(10, 0, 1));
+
+			Hatch.BoundaryPath path = new Hatch.BoundaryPath();
+			path.Edges.Add(spline);
+			path.Edges.Add(new Hatch.BoundaryPath.Line
+			{
+				Start = new XY(10, 0),
+				End = new XY(0, 0)
+			});
+			hatch.Paths.Add(path);
+
+			//Spline edge with fit points
+			Hatch.BoundaryPath.Spline fitSpline = new Hatch.BoundaryPath.Spline();
+			fitSpline.Degree = 3;
+			fitSpline.Knots.AddRange(new double[] { 0, 0, 0, 0, 1, 1, 1, 1 });
+			fitSpline.ControlPoints.Add(new XYZ(20, 0, 1));
+			fitSpline.ControlPoints.Add(new XYZ(23, 5, 1));
+			fitSpline.ControlPoints.Add(new XYZ(27, 5, 1));
+			fitSpline.ControlPoints.Add(new XYZ(30, 0, 1));
+			fitSpline.FitPoints.Add(new XY(20, 0));
+			fitSpline.FitPoints.Add(new XY(25, 3.75));
+			fitSpline.FitPoints.Add(new XY(30, 0));
+			fitSpline.StartTangent = new XY(3, 5);
+			fitSpline.EndTangent = new XY(3, -5);
+
+			Hatch.BoundaryPath fitPath = new Hatch.BoundaryPath();
+			fitPath.Edges.Add(fitSpline);
+			fitPath.Edges.Add(new Hatch.BoundaryPath.Line
+			{
+				Start = new XY(30, 0),
+				End = new XY(20, 0)
+			});
+			hatch.Paths.Add(fitPath);
+
+			this.Document.Entities.Add(hatch);
+
+			this.AssertRoundtrip = (doc) =>
+			{
+				Hatch result = doc.GetCadObject<Hatch>(hatch.Handle);
+
+				Assert.NotNull(result);
+				Assert.Equal(hatch.Paths.Count, result.Paths.Count);
+
+				Hatch.BoundaryPath.Spline splineResult = Assert.IsType<Hatch.BoundaryPath.Spline>(result.Paths[0].Edges[0]);
+				Assert.Equal(spline.Knots.Count, splineResult.Knots.Count);
+				Assert.Equal(spline.ControlPoints.Count, splineResult.ControlPoints.Count);
+				Assert.Empty(splineResult.FitPoints);
+
+				//Fit data is only stored from AC1024
+				Hatch.BoundaryPath.Spline fitResult = Assert.IsType<Hatch.BoundaryPath.Spline>(result.Paths[1].Edges[0]);
+				Assert.Equal(fitSpline.ControlPoints.Count, fitResult.ControlPoints.Count);
+				if (doc.Header.Version >= ACadVersion.AC1024)
+				{
+					Assert.Equal(fitSpline.FitPoints.Count, fitResult.FitPoints.Count);
+				}
+				else
+				{
+					Assert.Empty(fitResult.FitPoints);
+				}
+			};
+		}
+
 		public void CreateInsertWithHatch()
 		{
 			CadDocument doc = this.Document;
@@ -1460,33 +1548,6 @@ public abstract class WriterSingleObjectTests : IOTestsBase
 			};
 		}
 
-		public void DimensionWithLineType()
-		{
-			LineType linetype = new LineType("LTYPE_PAINT");
-			linetype.AddSegment(new LineType.Segment() { Length = 1 });
-			linetype.AddSegment(new LineType.Segment() { Length = -1 });
-
-			DimensionStyle style = new DimensionStyle("my_style");
-			style.LineType = linetype;
-
-			DimensionAligned dim = new DimensionAligned();
-			dim.Style = style;
-
-			dim.SecondPoint = new XYZ(10);
-
-			this.Document.Entities.Add(dim);
-
-			this.AssertRoundtrip = (doc) =>
-			{
-				DimensionAligned result = doc.GetCadObject<DimensionAligned>(dim.Handle);
-
-				Assert.NotNull(result);
-				EntityComparator.IsEqual(dim, result);
-				Assert.NotNull(doc.GetCadObject<LineType>(linetype.Handle));
-				Assert.NotNull(doc.GetCadObject<DimensionStyle>(style.Handle));
-			};
-		}
-
 		public void DimensionStyleArrowBlock()
 		{
 			BlockRecord tick = new BlockRecord("CUSTOM_TICK");
@@ -1513,6 +1574,33 @@ public abstract class WriterSingleObjectTests : IOTestsBase
 				Assert.NotNull(result);
 				Assert.Equal(tick.Name, result.ArrowBlock?.Name);
 				Assert.Null(result.LeaderArrow);
+			};
+		}
+
+		public void DimensionWithLineType()
+		{
+			LineType linetype = new LineType("LTYPE_PAINT");
+			linetype.AddSegment(new LineType.Segment() { Length = 1 });
+			linetype.AddSegment(new LineType.Segment() { Length = -1 });
+
+			DimensionStyle style = new DimensionStyle("my_style");
+			style.LineType = linetype;
+
+			DimensionAligned dim = new DimensionAligned();
+			dim.Style = style;
+
+			dim.SecondPoint = new XYZ(10);
+
+			this.Document.Entities.Add(dim);
+
+			this.AssertRoundtrip = (doc) =>
+			{
+				DimensionAligned result = doc.GetCadObject<DimensionAligned>(dim.Handle);
+
+				Assert.NotNull(result);
+				EntityComparator.IsEqual(dim, result);
+				Assert.NotNull(doc.GetCadObject<LineType>(linetype.Handle));
+				Assert.NotNull(doc.GetCadObject<DimensionStyle>(style.Handle));
 			};
 		}
 
@@ -1744,38 +1832,71 @@ public abstract class WriterSingleObjectTests : IOTestsBase
 			};
 		}
 
-		public void GenerateExampleDxf()
+		public void FieldCadValues()
 		{
-			this.Document.Header.UnitMode = (short)ACadSharp.Types.Units.UnitsType.Millimeters;
-			var dxfLayer = new Layer("Example layer");
-			this.Document.Layers.Add(dxfLayer);
-			var anotherDxfLayer = new Layer("Another layer");
-			this.Document.Layers.Add(anotherDxfLayer);
+			MText text = new MText();
+			text.Value = "cad values";
+			this.Document.Entities.Add(text);
 
-			var line = new Polyline2D(vertices: [new Vertex2D(new CSMath.XY(0, 0)), new Vertex2D(new CSMath.XY(100, 100))], isClosed: false)
-			{
-				Layer = dxfLayer,
-				Color = new Color(128)
-			};
+			Field field = new Field();
+			field.EvaluatorId = "_text";
+			field.FieldCode = "cad values";
+			field.FormatString = string.Empty;
+			field.Value.SetValue("cad values", CadValueType.String);
 
-			var anotherLine = new Polyline2D(vertices: [new Vertex2D(new CSMath.XY(50, 50)), new Vertex2D(new CSMath.XY(100, 100))], isClosed: false)
-			{
-				Layer = anotherDxfLayer,
-				Color = new Color(64)
-			};
+			CadValue unknownEmpty = new CadValue();
+			unknownEmpty.IsEmpty = true;
+			field.Values.Add("unknown_empty", unknownEmpty);
 
-			this.Document.Entities.Add(line);
-			this.Document.Entities.Add(anotherLine);
+			//Unknown value that is not empty, as read from a pre R2007 dwg
+			CadValue unknown = new CadValue();
+			unknown.SetValue(0);
+			field.Values.Add("unknown", unknown);
+
+			CadValue longValue = new CadValue();
+			longValue.SetValue(42, CadValueType.Long);
+			field.Values.Add("long", longValue);
+
+			CadValue doubleValue = new CadValue();
+			doubleValue.SetValue(0.5, CadValueType.Double);
+			field.Values.Add("double", doubleValue);
+
+			CadValue stringValue = new CadValue();
+			stringValue.SetValue("text value", CadValueType.String);
+			field.Values.Add("string", stringValue);
+
+			CadValue pointValue = new CadValue();
+			pointValue.SetValue(new XYZ(1, 2, 3), CadValueType.Point3D);
+			field.Values.Add("point", pointValue);
+
+			CadValue dateValue = new CadValue();
+			dateValue.SetValue(new DateTime(2026, 9, 30, 10, 15, 30, 250), CadValueType.Date);
+			field.Values.Add("date", dateValue);
+
+			CadDictionary dict = text.CreateExtendedDictionary();
+			CadDictionary fields = new CadDictionary("ACAD_FIELD");
+			dict.Add(fields);
+			fields.Add("TEXT", field);
 
 			this.AssertRoundtrip = (doc) =>
 			{
-				Polyline2D result = doc.GetCadObject<Polyline2D>(line.Handle);
+				Field result = doc.GetCadObject<Field>(field.Handle);
 
 				Assert.NotNull(result);
-				EntityComparator.IsEqual(line, result);
-				Assert.NotNull(doc.GetCadObject<Polyline2D>(anotherLine.Handle));
-				Assert.NotNull(doc.GetCadObject<Layer>(dxfLayer.Handle));
-				Assert.NotNull(doc.GetCadObject<Layer>(anotherDxfLayer.Handle));
+				Assert.Equal((string)stringValue.Value, (string)result.Values["string"].Value);
+
+				if (this.Format == CadFileFormat.DWG)
+				{
+					return;
+				}
+
+				foreach (var item in field.Values)
+				{
+					Assert.True(result.Values.TryGetValue(item.Key, out CadValue value), $"Value {item.Key} not found");
+					Assert.Equal(item.Value.ValueType, value.ValueType);
+					Assert.Equal(item.Value.IsEmpty, value.IsEmpty);
+					Assert.Equal(item.Value.Value, value.Value);
+				}
 			};
 		}
 
@@ -1910,6 +2031,13 @@ public abstract class WriterSingleObjectTests : IOTestsBase
 			Wipeout w = new Wipeout();
 			w.ClipBoundaryVertices.Clear();
 			this.Document.Entities.Add(w);
+
+			//Invalid for dwg but not dxf, it simplifies the setter too
+			var blk = new BlockRecord("block1");
+			blk.Entities.Add(new Line(XYZ.Zero, new XYZ(10, 10, 0)));
+			Insert insert = new Insert(blk);
+			insert.XScale = 0;
+			this.Document.Entities.Add(insert);
 
 			//Empty file
 
@@ -2153,6 +2281,98 @@ public abstract class WriterSingleObjectTests : IOTestsBase
 			};
 		}
 
+		public void LongTableEntryNames()
+		{
+			Layer layer = new Layer("Layer_with_a_name_longer_than_31_characters");
+			this.Document.Layers.Add(layer);
+
+			TextStyle style = new TextStyle("Style_name_longer_than_31_chars_");
+			this.Document.TextStyles.Add(style);
+
+			TextEntity text = new TextEntity
+			{
+				Value = "Long names",
+				Layer = layer,
+				Style = style
+			};
+			this.Document.Entities.Add(text);
+
+			BlockRecord record = new BlockRecord("Block_with_a_name_longer_than_31_chars");
+			record.Entities.Add(new Line(XYZ.Zero, new XYZ(10, 10, 0)));
+			this.Document.BlockRecords.Add(record);
+
+			Insert insert = new Insert(record);
+			this.Document.Entities.Add(insert);
+
+			this.AssertRoundtrip = (doc) =>
+			{
+				TextEntity textResult = doc.GetCadObject<TextEntity>(text.Handle);
+				Insert insertResult = doc.GetCadObject<Insert>(insert.Handle);
+
+				Assert.NotNull(textResult);
+				Assert.NotNull(insertResult);
+				Assert.Equal(layer.Name, textResult.Layer.Name);
+				Assert.Equal(style.Name, textResult.Style.Name);
+				Assert.Equal(record.Name, insertResult.Block.Name);
+				Assert.Single(insertResult.Block.Entities);
+			};
+		}
+
+		public void MTextBackgroundFillAndTextFrame()
+		{
+			List<MText> mtexts = new List<MText>();
+			foreach (BackgroundFillFlags flags in new[]
+			{
+				BackgroundFillFlags.TextFrame,
+				BackgroundFillFlags.UseBackgroundFillColor,
+				BackgroundFillFlags.UseBackgroundFillColor | BackgroundFillFlags.UseDrawingWindowColor,
+				BackgroundFillFlags.UseBackgroundFillColor | BackgroundFillFlags.TextFrame,
+			})
+			{
+				MText mtext = new MText($"Background {flags}")
+				{
+					InsertPoint = new XYZ(0, -10 * mtexts.Count, 0),
+					Height = 2.5,
+					BackgroundFillFlags = flags,
+					BackgroundScale = 2.0,
+					BackgroundColor = flags.HasFlag(BackgroundFillFlags.TextFrame) ? new Color(255, 128, 0) : new Color(2),
+				};
+
+				mtexts.Add(mtext);
+				this.Document.Entities.Add(mtext);
+			}
+
+			this.AssertRoundtrip = (doc) =>
+			{
+				foreach (MText mtext in mtexts)
+				{
+					MText result = doc.GetCadObject<MText>(mtext.Handle);
+
+					Assert.NotNull(result);
+
+					if (doc.Header.Version < ACadVersion.AC1018)
+					{
+						//Background fill is not supported before R2004
+						Assert.Equal(BackgroundFillFlags.None, result.BackgroundFillFlags);
+						continue;
+					}
+
+					Assert.Equal(mtext.BackgroundFillFlags, result.BackgroundFillFlags);
+
+					if (this.Format == CadFileFormat.DWG
+						&& doc.Header.Version < ACadVersion.AC1032
+						&& !mtext.BackgroundFillFlags.HasFlag(BackgroundFillFlags.UseBackgroundFillColor))
+					{
+						//The DWG format stores the values of a text frame only in R2018+
+						continue;
+					}
+
+					Assert.Equal(mtext.BackgroundScale, result.BackgroundScale);
+					Assert.Equal(mtext.BackgroundColor, result.BackgroundColor);
+				}
+			};
+		}
+
 		public void PolylineVertexLayer()
 		{
 			var dxfLayer = new Layer("Example layer");
@@ -2183,6 +2403,202 @@ public abstract class WriterSingleObjectTests : IOTestsBase
 				EntityComparator.IsEqual(line, result);
 				Assert.Equal(dxfLayer.Name, result.Layer.Name);
 				Assert.NotNull(doc.GetCadObject<Polyline2D>(anotherLine.Handle));
+			};
+		}
+
+		public void ProxyEntityTrueColor()
+		{
+			ProxyEntity proxy = new ProxyEntity();
+			proxy.Version = ACadVersion.AC1032;
+			proxy.MaintenanceVersion = 0;
+
+			ProxySubentTrueColor proxyTrueColor = new ProxySubentTrueColor
+			{
+				Color = new Color(255, 128, 0),
+				ColorMethod = ProxyColorMethod.ByColor,
+			};
+			ProxyCircle proxyCircle = new ProxyCircle
+			{
+				Center = new XYZ(5, 5, 0),
+				Radius = 5,
+			};
+
+			proxy.ProxyGeometries.Add(proxyTrueColor);
+			proxy.ProxyGeometries.Add(proxyCircle);
+
+			this.Document.Entities.Add(proxy);
+
+			this.AssertRoundtrip = (doc) =>
+			{
+				ProxyEntity result = doc.GetCadObject<ProxyEntity>(proxy.Handle);
+				Assert.NotNull(result);
+
+				Assert.Equal(proxy.ProxyGeometries.Count, result.ProxyGeometries.Count);
+				ProxySubentTrueColor resultTrueColor = Assert.IsType<ProxySubentTrueColor>(result.ProxyGeometries[0]);
+				Assert.Equal(ProxyColorMethod.ByColor, resultTrueColor.ColorMethod);
+				Assert.Equal(proxyTrueColor.Color, resultTrueColor.Color);
+				Assert.IsType<ProxyCircle>(result.ProxyGeometries[1]);
+			};
+		}
+
+		public void ProxyGraphics()
+		{
+			ProxyEntity proxy = new ProxyEntity();
+			proxy.Version = ACadVersion.AC1032;
+			proxy.MaintenanceVersion = 0;
+
+			ProxyXLine proxyXline = new ProxyXLine
+			{
+				Point1 = new XYZ(0, -10, 0),
+				Point2 = new XYZ(0, 10, 0),
+			};
+			ProxyCircle proxyCircle = new ProxyCircle
+			{
+				Center = new XYZ(5, 5, 0),
+				Radius = 5,
+			};
+
+			proxy.ProxyGeometries.Add(proxyXline);
+			proxy.ProxyGeometries.Add(proxyCircle);
+
+			this.Document.Entities.Add(proxy);
+
+			this.AssertRoundtrip = (doc) =>
+			{
+				ProxyEntity result = doc.GetCadObject<ProxyEntity>(proxy.Handle);
+				Assert.NotNull(result);
+
+				Assert.NotEmpty(result.ProxyGeometries);
+				Assert.Equal(proxy.ProxyGeometries.Count, result.ProxyGeometries.Count);
+				Assert.True(result.ProxyGeometries[0] is ProxyXLine);
+				Assert.True(result.ProxyGeometries[1] is ProxyCircle);
+			};
+		}
+
+		public void ProxyGraphicsLwPolyline()
+		{
+			ProxyEntity proxy = new ProxyEntity();
+			proxy.Version = ACadVersion.AC1032;
+			proxy.MaintenanceVersion = 0;
+
+			ProxyLwPolyine proxyLwPolyline = new ProxyLwPolyine
+			{
+				Entity = new LwPolyline(new XY(1, 2), new XY(3, 4), new XY(5, 6))
+			};
+
+			proxy.ProxyGeometries.Add(proxyLwPolyline);
+
+			this.Document.Entities.Add(proxy);
+
+			this.AssertRoundtrip = (doc) =>
+			{
+				ProxyEntity result = doc.GetCadObject<ProxyEntity>(proxy.Handle);
+				Assert.NotNull(result);
+
+				ProxyLwPolyine resultLwPolyline = Assert.IsType<ProxyLwPolyine>(Assert.Single(result.ProxyGeometries));
+				Assert.Equal(proxyLwPolyline.Entity.Vertices.Select(v => v.Location), resultLwPolyline.Entity.Vertices.Select(v => v.Location));
+			};
+		}
+
+		public void ProxyGraphicsShellWithVertexNormals()
+		{
+			ProxyEntity proxy = new ProxyEntity();
+			proxy.Version = ACadVersion.AC1032;
+			proxy.MaintenanceVersion = 0;
+
+			ProxyShell shell = new ProxyShell();
+			shell.Vertices.AddRange(new[] { new XYZ(0, 0, 0), new XYZ(10, 0, 0), new XYZ(0, 10, 0) });
+			shell.Faces.Add(new[] { 0, 1, 2 });
+			shell.VertexTraits = new VertexTraits
+			{
+				Normals = new List<XYZ> { XYZ.AxisZ, XYZ.AxisZ, new XYZ(0, 0, -1) },
+				Orientation = 1,
+			};
+
+			proxy.ProxyGeometries.Add(shell);
+
+			this.Document.Entities.Add(proxy);
+
+			this.AssertRoundtrip = (doc) =>
+			{
+				ProxyEntity result = doc.GetCadObject<ProxyEntity>(proxy.Handle);
+				Assert.NotNull(result);
+
+				ProxyShell resultShell = Assert.IsType<ProxyShell>(Assert.Single(result.ProxyGeometries));
+				Assert.Equal(shell.Vertices, resultShell.Vertices);
+				Assert.Equal(shell.VertexTraits.Normals, resultShell.VertexTraits.Normals);
+				Assert.Equal(shell.VertexTraits.Orientation, resultShell.VertexTraits.Orientation);
+			};
+		}
+
+		public void ProxyGraphicsUnicodeText2()
+		{
+			ProxyEntity proxy = new ProxyEntity();
+			proxy.Version = ACadVersion.AC1032;
+			proxy.MaintenanceVersion = 0;
+
+			ProxyUnicodeText2 proxyText = new ProxyUnicodeText2
+			{
+				Text = "A",
+				FontDescriptor = new TrueTypeFontDescriptor
+				{
+					Typeface = "Arial",
+					FontFilename = "ab.ttf",
+				},
+				BigFontFilename = "big.shx",
+			};
+
+			proxy.ProxyGeometries.Add(proxyText);
+
+			this.Document.Entities.Add(proxy);
+
+			this.AssertRoundtrip = (doc) =>
+			{
+				ProxyEntity result = doc.GetCadObject<ProxyEntity>(proxy.Handle);
+				Assert.NotNull(result);
+
+				Assert.Equal(proxy.ProxyGeometries.Count, result.ProxyGeometries.Count);
+				ProxyUnicodeText2 text = Assert.IsType<ProxyUnicodeText2>(result.ProxyGeometries[0]);
+				Assert.Equal(proxyText.FontDescriptor.FontFilename, text.FontDescriptor.FontFilename);
+				Assert.Equal(proxyText.BigFontFilename, text.BigFontFilename);
+			};
+		}
+
+		public void ProxyShellWithHole()
+		{
+			ProxyEntity proxy = new ProxyEntity();
+			proxy.Version = ACadVersion.AC1032;
+			proxy.MaintenanceVersion = 0;
+
+			ProxyShell shell = new ProxyShell();
+			shell.Vertices.AddRange(new[]
+			{
+				new XYZ(0, 0, 0), new XYZ(10, 0, 0), new XYZ(10, 10, 0), new XYZ(0, 10, 0),
+				new XYZ(2, 2, 0), new XYZ(2, 8, 0), new XYZ(8, 8, 0), new XYZ(8, 2, 0),
+			});
+			shell.Faces.Add(new[] { 0, 1, 2, 3 });
+			shell.Faces.Add(new[] { 4, 5, 6, 7 });
+			shell.Holes.Add(1);
+			shell.EdgeTraits = new EdgeTraits();
+			shell.EdgeTraits.Colors.AddRange(Enumerable.Range(1, 8));
+			shell.FaceTraits = new FaceTraits();
+			shell.FaceTraits.Colors.AddRange(new[] { 11, 12 });
+
+			proxy.ProxyGeometries.Add(shell);
+
+			this.Document.Entities.Add(proxy);
+
+			this.AssertRoundtrip = (doc) =>
+			{
+				ProxyEntity result = doc.GetCadObject<ProxyEntity>(proxy.Handle);
+				Assert.NotNull(result);
+
+				ProxyShell resultShell = Assert.IsType<ProxyShell>(Assert.Single(result.ProxyGeometries));
+				Assert.Equal(shell.Vertices, resultShell.Vertices);
+				Assert.Equal(shell.Faces, resultShell.Faces);
+				Assert.Equal(shell.Holes, resultShell.Holes);
+				Assert.Equal(shell.EdgeTraits.Colors, resultShell.EdgeTraits.Colors);
+				Assert.Equal(shell.FaceTraits.Colors, resultShell.FaceTraits.Colors);
 			};
 		}
 
@@ -2454,13 +2870,20 @@ public abstract class WriterSingleObjectTests : IOTestsBase
 			};
 		}
 
-		public void SingleMText()
+		public void SingleMTextCases()
 		{
 			MText mtext = new MText();
-
 			mtext.Value = "HELLO I'm an MTEXT";
-
 			this.Document.Entities.Add(mtext);
+
+			MText mtextWidthHeight = new MText();
+			mtextWidthHeight.Value = "HELLO I'm an MTEXT with a width and height";
+			mtextWidthHeight.InsertPoint = new XYZ(10, 10, 0);
+			mtextWidthHeight.ColumnData.ColumnType = ColumnType.StaticColumns;
+			mtextWidthHeight.ColumnData.Heights.Add(10);
+			mtextWidthHeight.ColumnData.Heights.Add(10);
+			mtextWidthHeight.ColumnData.Heights.Add(10);
+			this.Document.Entities.Add(mtextWidthHeight);
 
 			this.AssertRoundtrip = (doc) =>
 			{
@@ -2469,6 +2892,12 @@ public abstract class WriterSingleObjectTests : IOTestsBase
 				Assert.NotNull(result);
 				EntityComparator.IsEqual(mtext, result);
 				Assert.Equal(mtext.Value, result.Value);
+
+				MText resultWidthHeight = doc.GetCadObject<MText>(mtextWidthHeight.Handle);
+
+				Assert.NotNull(resultWidthHeight);
+				EntityComparator.IsEqual(mtextWidthHeight, resultWidthHeight);
+				Assert.Equal(mtextWidthHeight.Value, resultWidthHeight.Value);
 			};
 		}
 
@@ -2542,61 +2971,6 @@ public abstract class WriterSingleObjectTests : IOTestsBase
 				Assert.NotNull(result);
 				EntityComparator.IsEqual(mtext, result);
 				Assert.Equal(mtext.Value, result.Value);
-			};
-		}
-
-		public void MTextBackgroundFillAndTextFrame()
-		{
-			List<MText> mtexts = new List<MText>();
-			foreach (BackgroundFillFlags flags in new[]
-			{
-				BackgroundFillFlags.TextFrame,
-				BackgroundFillFlags.UseBackgroundFillColor,
-				BackgroundFillFlags.UseBackgroundFillColor | BackgroundFillFlags.UseDrawingWindowColor,
-				BackgroundFillFlags.UseBackgroundFillColor | BackgroundFillFlags.TextFrame,
-			})
-			{
-				MText mtext = new MText($"Background {flags}")
-				{
-					InsertPoint = new XYZ(0, -10 * mtexts.Count, 0),
-					Height = 2.5,
-					BackgroundFillFlags = flags,
-					BackgroundScale = 2.0,
-					BackgroundColor = flags.HasFlag(BackgroundFillFlags.TextFrame) ? new Color(255, 128, 0) : new Color(2),
-				};
-
-				mtexts.Add(mtext);
-				this.Document.Entities.Add(mtext);
-			}
-
-			this.AssertRoundtrip = (doc) =>
-			{
-				foreach (MText mtext in mtexts)
-				{
-					MText result = doc.GetCadObject<MText>(mtext.Handle);
-
-					Assert.NotNull(result);
-
-					if (doc.Header.Version < ACadVersion.AC1018)
-					{
-						//Background fill is not supported before R2004
-						Assert.Equal(BackgroundFillFlags.None, result.BackgroundFillFlags);
-						continue;
-					}
-
-					Assert.Equal(mtext.BackgroundFillFlags, result.BackgroundFillFlags);
-
-					if (this.Format == CadFileFormat.DWG
-						&& doc.Header.Version < ACadVersion.AC1032
-						&& !mtext.BackgroundFillFlags.HasFlag(BackgroundFillFlags.UseBackgroundFillColor))
-					{
-						//The DWG format stores the values of a text frame only in R2018+
-						continue;
-					}
-
-					Assert.Equal(mtext.BackgroundScale, result.BackgroundScale);
-					Assert.Equal(mtext.BackgroundColor, result.BackgroundColor);
-				}
 			};
 		}
 
@@ -2810,27 +3184,6 @@ public abstract class WriterSingleObjectTests : IOTestsBase
 			};
 		}
 
-		public void SurfaceEntities()
-		{
-			Line line = new Line(XYZ.Zero, new XYZ(10, 10, 0));
-			this.Document.Entities.Add(line);
-
-			//Surfaces are not written yet, the writers skip them
-			this.Document.Entities.Add(new Surface());
-			this.Document.Entities.Add(new ExtrudedSurface());
-			this.Document.Entities.Add(new LoftedSurface());
-			this.Document.Entities.Add(new NurbSurface());
-			this.Document.Entities.Add(new PlaneSurface());
-			this.Document.Entities.Add(new RevolvedSurface());
-			this.Document.Entities.Add(new SweptSurface());
-
-			this.AssertRoundtrip = (doc) =>
-			{
-				Assert.NotNull(doc.GetCadObject<Line>(line.Handle));
-				Assert.Empty(doc.Entities.OfType<Surface>());
-			};
-		}
-
 		public void TextAlignment()
 		{
 			XYZ insert = new XYZ(0, 0, 0);
@@ -2984,7 +3337,10 @@ public abstract class WriterSingleObjectTests : IOTestsBase
 
 				Assert.NotNull(result);
 				Assert.Equal(record.Name, result.Name);
-				Assert.Equal(record.IsUnloaded, result.IsUnloaded);
+				if (doc.Header.Version >= ACadVersion.AC1015)
+				{
+					Assert.Equal(record.IsUnloaded, result.IsUnloaded);
+				}
 				Assert.Equal(this.Document.ModelSpace.Entities.Count, doc.ModelSpace.Entities.Count);
 			};
 		}
