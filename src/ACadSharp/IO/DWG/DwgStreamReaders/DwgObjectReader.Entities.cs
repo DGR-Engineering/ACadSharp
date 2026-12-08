@@ -1006,15 +1006,17 @@ internal partial class DwgObjectReader : DwgSectionIO
 		this.readInsertCommonData(template);
 		this.readInsertCommonHandles(template);
 
-		// The insert data above (position, scale, the *T graphics block) is enough to plot the
-		// table. If the cell data below cannot be parsed, keep the table rather than drop it.
+		//The insert data above (position, scale and the anonymous block with the graphics) is enough
+		//to display the table. If the cell data cannot be read, keep the table without its content
+		//instead of dropping the entity, so a partly read content is never written back.
 		try
 		{
 			this.readTableEntityData(table, template);
 		}
 		catch (System.Exception ex)
 		{
-			this._builder.Notify($"ACAD_TABLE {table.Handle}: cell data could not be read; the table graphics are kept", NotificationType.Warning, ex);
+			table.Content = new TableContent();
+			this._builder.Notify($"Could not read the cell data of the table with handle {template.CadObject.Handle}, the table is kept without its content.", NotificationType.Warning, ex);
 		}
 
 		return template;
@@ -1588,7 +1590,6 @@ internal partial class DwgObjectReader : DwgSectionIO
 				this._mergedReaders.ReadBitShortAsBool();
 			}
 		}
-
 	}
 
 	private XY? readValueXY()

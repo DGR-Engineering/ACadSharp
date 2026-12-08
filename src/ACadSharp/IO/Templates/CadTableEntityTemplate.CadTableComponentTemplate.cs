@@ -36,7 +36,8 @@ internal partial class CadTableEntityTemplate
 					break;
 			}
 
-			this.CellStyleTemplate?.Build(builder); // null when the cell data was only partly read
+			//Null when the cell data of the table could not be read
+			this.CellStyleTemplate?.Build(builder);
 		}
 	}
 }
