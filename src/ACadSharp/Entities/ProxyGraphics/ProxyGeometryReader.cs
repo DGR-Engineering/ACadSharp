@@ -28,6 +28,33 @@ internal class ProxyGeometryReader
 		{
 		for (int i = 0; i < count; i++)
 		{
+			if (!tryRead(builder, stream, geometries))
+			{
+				break;
+			}
+		}
+
+		return geometries;
+	}
+
+	private static bool tryRead(CadDocumentBuilder builder, StreamIO stream, List<IProxyGeometry> geometries)
+	{
+		try
+		{
+			readRecord(builder, stream, geometries);
+			return true;
+		}
+		catch (System.Exception ex)
+		{
+			//A truncated or unreadable record ends the graphics, the geometries read before it are kept
+			builder.Notify($"Proxy graphics stopped at an unreadable record after {geometries.Count} geometries.", NotificationType.Warning, ex);
+			return false;
+		}
+	}
+
+	private static void readRecord(CadDocumentBuilder builder, StreamIO stream, List<IProxyGeometry> geometries)
+	{
+		{
 			var objSize = stream.ReadInt(); //Includes size and type
 			GraphicsType type = (GraphicsType)stream.ReadInt();
 
@@ -147,14 +174,6 @@ internal class ProxyGeometryReader
 
 			stream.Position = pos - 8 + objSize;
 		}
-
-		}
-		catch (System.Exception)
-		{
-			// a truncated or unexpected record ends the graphics; what was read so far is kept
-		}
-
-		return geometries;
 	}
 
 	private static IProxyGeometry readCircle(StreamIO stream)
